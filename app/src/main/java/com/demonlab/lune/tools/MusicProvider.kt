@@ -564,7 +564,8 @@ class MusicProvider(private val context: Context) {
         val dao = database.fileTagDao()
         // A second pass can carry a list computed before the first one stamped
         // those rows; drop anything already at the current epoch.
-        val stamped = dao.getAll().filter { it.epoch == TAG_CACHE_VERSION }.mapTo(HashSet()) { it.path }
+        val rowsByPath = dao.getAll().associateBy { it.path }
+        val stamped = rowsByPath.values.filter { it.epoch == TAG_CACHE_VERSION }.mapTo(HashSet()) { it.path }
         pending.filterNot { it.path in stamped }.chunked(batchSize).forEach { chunk ->
             val entries = withContext(Dispatchers.IO) {
                 chunk.mapNotNull { pendingTag ->
@@ -573,7 +574,18 @@ class MusicProvider(private val context: Context) {
                     val tags = AudioTagReader.read(file, pendingTag.extension)
                     // A read that produced nothing must not replace a good row.
                     // Skipping leaves it on its old epoch, so it is tried again.
-                    if (tags.isBlank()) return@mapNotNull null
+                    if (tags.isBlank()) {
+                        // A format the reader cannot parse would then be retried
+                        // on every sync; stamp an empty row when no good one exists.
+                        val existing = rowsByPath[pendingTag.path]
+                        if (existing != null && existing.hasTagData()) return@mapNotNull null
+                        return@mapNotNull FileTagCache(
+                            path = pendingTag.path,
+                            fileSize = pendingTag.fileSize,
+                            lastModified = pendingTag.lastModified,
+                            epoch = TAG_CACHE_VERSION
+                        )
+                    }
                     FileTagCache(
                         path = pendingTag.path,
                         fileSize = pendingTag.fileSize,
@@ -599,6 +611,11 @@ class MusicProvider(private val context: Context) {
             onBatch(entries, chunk.size)
         }
     }
+
+    private fun FileTagCache.hasTagData(): Boolean =
+        albumArtist != null || tagTitle != null || tagArtist != null || tagAlbum != null ||
+            tagGenre != null || tagTrack != null || totalTracks != null || year != null ||
+            bitrate != null || sampleRate != null || bitDepth != null
 
     private fun isHiResDetection(sampleRate: Int?, bitDepth: Int?, extension: String): Boolean {
         if (extension == "dsf" || extension == "dff") return true

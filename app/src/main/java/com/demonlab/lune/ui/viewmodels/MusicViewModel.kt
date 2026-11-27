@@ -220,8 +220,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 musicProvider.enrichTags(pending) { batch, attempted ->
                     applyTagBatch(batch)
                     tagScanProcessed = (tagScanProcessed + attempted).coerceAtMost(tagScanTotal)
-                    scanNotificationShown = true
-                    ScanNotifier.update(app, tagScanProcessed, tagScanTotal)
+                    // Only a pass that stored something earns a notification.
+                    if (batch.isNotEmpty()) {
+                        scanNotificationShown = true
+                        ScanNotifier.update(app, tagScanProcessed, tagScanTotal)
+                    }
                 }
                 // One more pass so tag-derived titles, artists and genres land too.
                 val sync = withContext(Dispatchers.IO) { musicProvider.syncLibrary(false) }
