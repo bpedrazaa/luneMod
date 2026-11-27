@@ -32,8 +32,9 @@ data class FavoriteAlbumArtist(
 )
 
 /**
- * Tags that MediaStore does not expose, keyed by path and invalidated by
- * size + last-modified. Avoids reopening every audio file on each sync.
+ * Tags the file reader supplies for the library, keyed by path and invalidated
+ * by size + last-modified. Album artist falls back to the platform scanner when
+ * this has nothing, so Opus files are not left without one.
  */
 @Entity(tableName = "file_tag_cache")
 data class FileTagCache(
@@ -196,8 +197,8 @@ interface PlaylistDao {
 
 @Entity(tableName = "playback_stats")
 data class PlaybackStats(
-    @PrimaryKey val id: String, // e.g., "SONG_123", "PLAYLIST_456", "ARTIST_Queen"
-    val type: String, // "SONG", "PLAYLIST", "ARTIST"
+    @PrimaryKey val id: String, // e.g., "SONG_123", "ALBUM_<key>", "ARTIST_Queen"
+    val type: String, // "SONG", "GENRE", "ARTIST", "PLAYLIST"; "ALBUM" counts visits, not time
     val playCount: Long = 0,
     val totalTimeMs: Long = 0,
     val lastPlayed: Long = System.currentTimeMillis()
@@ -211,8 +212,8 @@ interface PlaybackStatsDao {
     @Query("SELECT * FROM playback_stats WHERE type = :type ORDER BY playCount DESC, totalTimeMs DESC LIMIT :limit")
     fun getTopByCountFlow(type: String, limit: Int): kotlinx.coroutines.flow.Flow<List<PlaybackStats>>
 
-    @Query("SELECT * FROM playback_stats WHERE type = :type ORDER BY totalTimeMs DESC, playCount DESC LIMIT :limit")
-    fun getTopByTimeFlow(type: String, limit: Int): kotlinx.coroutines.flow.Flow<List<PlaybackStats>>
+    @Query("SELECT * FROM playback_stats WHERE type = :type")
+    fun getAllFlow(type: String): kotlinx.coroutines.flow.Flow<List<PlaybackStats>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertStats(stats: PlaybackStats)

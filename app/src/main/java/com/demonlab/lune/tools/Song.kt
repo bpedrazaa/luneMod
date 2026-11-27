@@ -28,7 +28,9 @@ data class Song(
     val albumArtist: String = "",
     val year: Int? = null,
     /** Tracks the file tag claims for this album, 0 when the tag has no total. */
-    val totalTracks: Int = 0
+    val totalTracks: Int = 0,
+    /** File modification time in milliseconds, 0 when the file could not be stat'ed. */
+    val lastModified: Long = 0
 ) {
     /** Album artist when tagged, otherwise the track artist. */
     val displayAlbumArtist: String

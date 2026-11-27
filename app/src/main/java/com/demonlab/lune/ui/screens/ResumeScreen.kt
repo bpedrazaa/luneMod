@@ -19,7 +19,6 @@ import com.demonlab.lune.ui.data.Album
 import com.demonlab.lune.ui.screens.resume.HeroSection
 import com.demonlab.lune.ui.screens.resume.PlaylistGridSection
 import com.demonlab.lune.ui.screens.resume.RecommendationSection
-import com.demonlab.lune.ui.screens.resume.RecentlyAddedSection
 import com.demonlab.lune.ui.screens.resume.SectionHeader
 import com.demonlab.lune.ui.screens.resume.TopArtistsSection
 import com.demonlab.lune.ui.screens.resume.ArtistItem
@@ -184,10 +183,6 @@ fun ResumeScreen(
         }.sortedByDescending { it.songCount }
     }
 
-    val recentlyAdded = remember(allSongs) {
-        allSongs.sortedByDescending { it.dateAdded }.take(5)
-    }
-
     val topArtistSongs = remember(allSongs, realTopArtistName) {
         allSongs.filter { it.artist.trim().equals(realTopArtistName.trim(), ignoreCase = true) }
     }
@@ -339,19 +334,6 @@ fun ResumeScreen(
                     genres = topGenresList,
                     hasBlurBackground = hasBlurBackground,
                     onGenreClick = onGenreClick
-                )
-            }
-        }
-
-        if (recentlyAdded.isNotEmpty()) {
-            AnimatedVisibility(
-                visible = true,
-                enter = fadeIn() + slideInVertically { it / 2 }
-            ) {
-                RecentlyAddedSection(
-                    songs = recentlyAdded,
-                    hasBlurBackground = hasBlurBackground,
-                    onSongClick = { song -> onSongClick(song, recentlyAdded, -410L, "RESUME") }
                 )
             }
         }

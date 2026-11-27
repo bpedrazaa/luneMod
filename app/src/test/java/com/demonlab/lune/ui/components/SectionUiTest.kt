@@ -12,7 +12,7 @@ import org.junit.Test
 class SectionUiTest {
 
     private val knownSections = listOf(
-        "RESUME", "MIXES", "ALL", "FAVORITES", "ALBUMS",
+        "RESUME", "STATS", "MIXES", "ALL", "FAVORITES", "ALBUMS",
         "ARTISTS", "ALBUM_ARTISTS", "GENRES", "PLAYLISTS", "FOLDERS"
     )
 

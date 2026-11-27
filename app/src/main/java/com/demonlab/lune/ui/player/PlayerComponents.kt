@@ -1093,9 +1093,10 @@ fun FullPlayer(
         when {
             playbackManager.activePlaylistId == -300L -> context.getString(R.string.playing_from_search)
             !playbackManager.activePlaylistName.isNullOrBlank() -> playbackManager.activePlaylistName!!
-            playbackManager.activeCategory == "ALL" -> context.getString(R.string.tab_all)
+            playbackManager.activeCategory == "ALL" -> context.getString(R.string.mod_tab_all_songs)
             playbackManager.activeCategory == "FAVORITES" -> context.getString(R.string.tab_favorites)
-            playbackManager.activeCategory == "RESUME" -> context.getString(R.string.tab_resume)
+            playbackManager.activeCategory == "RESUME" -> context.getString(R.string.mod_tab_home)
+            playbackManager.activeCategory == "STATS" -> context.getString(R.string.mod_tab_stats)
             playbackManager.activeCategory == "ALBUMS" -> song.album.ifBlank { context.getString(R.string.tab_albums_real) }
             playbackManager.activeCategory == "ARTISTS" -> song.artist.ifBlank { context.getString(R.string.tab_artists) }
             playbackManager.activeCategory == "ALBUM_ARTISTS" -> song.displayAlbumArtist.ifBlank { context.getString(R.string.tab_album_artists) }
@@ -1104,7 +1105,7 @@ fun FullPlayer(
             playbackManager.activeCategory == "MIXES" -> context.getString(R.string.tab_mixes)
             playbackManager.activeCategory == "GENRES" -> song.genre ?: context.getString(R.string.tab_genres)
             song.album.isNotBlank() -> song.album
-            else -> context.getString(R.string.tab_all)
+            else -> context.getString(R.string.mod_tab_all_songs)
         }
     }
 

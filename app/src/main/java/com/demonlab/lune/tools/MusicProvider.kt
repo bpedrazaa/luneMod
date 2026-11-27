@@ -60,7 +60,7 @@ data class LibrarySync(
 class MusicProvider(private val context: Context) {
     companion object {
         // Bump when the cached Song shape changes; the next sync rebuilds it.
-        const val CACHE_VERSION = 7
+        const val CACHE_VERSION = 8
         // Bump when the tag reader's output changes. Rows carry the epoch they
         // were read with, so a bump reads every row once more without losing a
         // partial pass.
@@ -423,7 +423,7 @@ class MusicProvider(private val context: Context) {
                         id, albumId, title, artist, album, duration, contentUri, data,
                         dateAdded, albumArtUri, genre, folderName, isHiFi, coverUrl, isFavorite, null,
                         format, bitrate, trackNumber, isHiRes, sampleRate, bitDepth, albumArtist,
-                        year = year, totalTracks = totalTracks
+                        year = year, totalTracks = totalTracks, lastModified = lastModified
                     )
                 )
             }

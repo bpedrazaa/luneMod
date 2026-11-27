@@ -368,11 +368,17 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     var topSongStats by mutableStateOf<List<com.demonlab.lune.data.PlaybackStats>>(emptyList())
         private set
-    var topPlaylistStats by mutableStateOf<List<com.demonlab.lune.data.PlaybackStats>>(emptyList())
-        private set
     var topArtistStats by mutableStateOf<List<com.demonlab.lune.data.PlaybackStats>>(emptyList())
         private set
     var topGenreStats by mutableStateOf<List<com.demonlab.lune.data.PlaybackStats>>(emptyList())
+        private set
+
+    // Unbounded counters for the Stats tab; the top lists above stay for Home.
+    var allSongStats by mutableStateOf<List<com.demonlab.lune.data.PlaybackStats>>(emptyList())
+        private set
+    var allAlbumStats by mutableStateOf<List<com.demonlab.lune.data.PlaybackStats>>(emptyList())
+        private set
+    var allPlaylistStats by mutableStateOf<List<com.demonlab.lune.data.PlaybackStats>>(emptyList())
         private set
 
     fun loadPlaylists() {
@@ -631,13 +637,19 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 dao.getTopByCountFlow("SONG", 50).collect { topSongStats = it }
             }
             launch {
-                dao.getTopByTimeFlow("PLAYLIST", 10).collect { topPlaylistStats = it }
-            }
-            launch {
                 dao.getTopByCountFlow("ARTIST", 50).collect { topArtistStats = it }
             }
             launch {
                 dao.getTopByCountFlow("GENRE", 10).collect { topGenreStats = it }
+            }
+            launch {
+                dao.getAllFlow("SONG").collect { allSongStats = it }
+            }
+            launch {
+                dao.getAllFlow("ALBUM").collect { allAlbumStats = it }
+            }
+            launch {
+                dao.getAllFlow("PLAYLIST").collect { allPlaylistStats = it }
             }
         }
     }

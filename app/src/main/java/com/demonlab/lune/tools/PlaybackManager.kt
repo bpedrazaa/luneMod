@@ -7,6 +7,7 @@ import android.util.Log
 import android.os.IBinder
 import androidx.annotation.OptIn
 import com.demonlab.lune.R
+import com.demonlab.lune.data.PlaybackStatsKeys
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -406,6 +407,7 @@ class PlaybackManager private constructor(private val context: Context) {
 
     fun play(song: Song, playlist: List<Song> = emptyList(), playlistId: Long? = null, playlistName: String? = null, category: String? = null, fromQueue: Boolean = false, shuffleMode: Boolean? = null, sections: List<QueuedSection> = emptyList()) {
         flushPendingStats()
+        val previousAlbumKey = currentSong?.let { albumSessionKey(it) }
         currentSong?.let { old ->
             if (old.id != song.id) {
                 if (recentlyPlayed.any { it.id == old.id }) {
@@ -503,7 +505,7 @@ class PlaybackManager private constructor(private val context: Context) {
         }
         
         // Record stat: New Play
-        updatePlaybackStats("SONG", "SONG_${song.id}", incrementCount = true)
+        updatePlaybackStats("SONG", PlaybackStatsKeys.song(song.id), incrementCount = true)
         val trimmedArtist = song.artist.trim()
         if (trimmedArtist.isNotBlank() && !trimmedArtist.equals("<unknown>", ignoreCase = true)) {
             updatePlaybackStats("ARTIST", "ARTIST_$trimmedArtist", incrementCount = true)
@@ -511,6 +513,11 @@ class PlaybackManager private constructor(private val context: Context) {
         val genre = song.genre?.trim()
         if (!genre.isNullOrEmpty() && !genre.equals("<unknown>", ignoreCase = true) && !genre.equals("unknown", ignoreCase = true)) {
             updatePlaybackStats("GENRE", "GENRE_$genre", incrementCount = true)
+        }
+        // One album play per visit, not one per track.
+        val albumKey = albumSessionKey(song)
+        if (albumKey != null && albumKey != previousAlbumKey) {
+            updatePlaybackStats("ALBUM", albumKey, incrementCount = true)
         }
 
         savePlaybackState(wasPlaying = true)
@@ -845,6 +852,7 @@ class PlaybackManager private constructor(private val context: Context) {
 
     /** Called by MusicService after a crossfade completes — updates state without re-triggering playSong */
     fun updateCurrentSongState(song: Song) {
+        val previousAlbumKey = currentSong?.let { albumSessionKey(it) }
         currentSong?.let { old ->
             if (old.id != song.id) {
                 if (recentlyPlayed.any { it.id == old.id }) {
@@ -866,7 +874,7 @@ class PlaybackManager private constructor(private val context: Context) {
         }
         
         // Record stat: New Play (Automatic/Crossfade)
-        updatePlaybackStats("SONG", "SONG_${song.id}", incrementCount = true)
+        updatePlaybackStats("SONG", PlaybackStatsKeys.song(song.id), incrementCount = true)
         val trimmedArtist = song.artist.trim()
         if (trimmedArtist.isNotBlank() && !trimmedArtist.equals("<unknown>", ignoreCase = true)) {
             updatePlaybackStats("ARTIST", "ARTIST_$trimmedArtist", incrementCount = true)
@@ -874,6 +882,11 @@ class PlaybackManager private constructor(private val context: Context) {
         val genre = song.genre?.trim()
         if (!genre.isNullOrEmpty() && !genre.equals("<unknown>", ignoreCase = true) && !genre.equals("unknown", ignoreCase = true)) {
             updatePlaybackStats("GENRE", "GENRE_$genre", incrementCount = true)
+        }
+        // One album play per visit, not one per track.
+        val albumKey = albumSessionKey(song)
+        if (albumKey != null && albumKey != previousAlbumKey) {
+            updatePlaybackStats("ALBUM", albumKey, incrementCount = true)
         }
         settings.lastPlayedSongId = song.id
         savePlaybackState(wasPlaying = true)
@@ -978,6 +991,14 @@ class PlaybackManager private constructor(private val context: Context) {
     private fun stopStatsTracking() {
         statsJob?.cancel()
         statsJob = null
+    }
+
+    private fun albumSessionKey(song: Song): String? {
+        val album = song.album.trim()
+        if (album.isEmpty() || album.equals("<unknown>", ignoreCase = true) || album.equals("unknown", ignoreCase = true)) {
+            return null
+        }
+        return PlaybackStatsKeys.album(song.displayAlbumArtist, album)
     }
 
     private fun updatePlaybackStats(type: String, id: String, timeMs: Long = 0, incrementCount: Boolean = false) {

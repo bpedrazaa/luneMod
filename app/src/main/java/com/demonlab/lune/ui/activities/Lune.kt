@@ -21,6 +21,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.demonlab.lune.ui.viewmodels.MusicViewModel
+import com.demonlab.lune.ui.screens.stats.StatsDetailScreen
+import com.demonlab.lune.ui.screens.stats.StatsScreen
+import com.demonlab.lune.ui.screens.stats.StatsSection
 import com.demonlab.lune.data.Playlist
 import com.demonlab.lune.tools.*
 import com.demonlab.lune.ui.components.FastScrollbar
@@ -495,15 +498,11 @@ class Lune : AppCompatActivity() {
                 val hasFavorites = rawAllSongs.any { it.isFavorite } ||
                     musicViewModel.favoriteAlbumKeys.isNotEmpty() ||
                     musicViewModel.favoriteAlbumArtistNames.isNotEmpty()
-                // Albums and album artists first, the browsing axes of this library.
-                val base = mutableListOf("ALBUMS", "ALBUM_ARTISTS", "ALL")
+                // Home is the landing page; the browsing axes follow it.
+                val base = mutableListOf("RESUME", "ALBUMS", "ALBUM_ARTISTS", "ARTISTS", "GENRES", "PLAYLISTS", "ALL")
                 if (hasFavorites) base.add("FAVORITES")
-                base.add("ARTISTS")
-                if (visibleFolders.isNotEmpty()) base.add("FOLDERS")
-                base.add("GENRES")
-                base.add("PLAYLISTS")
                 if (showAiSection) base.add("MIXES")
-                base.add("RESUME")
+                base.add("STATS")
                 if (isSectionCustomizationEnabled) {
                     base.removeAll(hiddenSectionTabs)
                     if ("RESUME" !in base && defaultSectionTab != "RESUME") base.add(0, "RESUME")
@@ -729,6 +728,7 @@ fun MainScreen(
     
     var showMenu by remember { mutableStateOf(false) }
     var selectedAlbum by remember { mutableStateOf<Album?>(null) }
+    var statsSection by remember { mutableStateOf<StatsSection?>(null) }
     var detailAlbumArtistName by remember { mutableStateOf<String?>(null) }
     var selectedFolderItem by remember { mutableStateOf<String?>(null) }
     var isAlbumView by remember { mutableStateOf(settingsManager.albumBrowseMode) }
@@ -825,7 +825,7 @@ fun MainScreen(
 
     val contextId = remember(selectedFolder) {
         when (selectedFolder) {
-            "RESUME", "ALL", "ALBUMS", "ARTISTS", "GENRES" -> -100L
+            "RESUME", "STATS", "ALL", "ALBUMS", "ARTISTS", "GENRES" -> -100L
             "FAVORITES" -> -200L
             else -> selectedFolder.hashCode().toLong()
         }
@@ -1081,6 +1081,12 @@ fun MainScreen(
     }
 
 
+
+    if (statsSection != null) {
+        BackHandler {
+            statsSection = null
+        }
+    }
 
     if (selectedAlbum != null) {
         BackHandler {
@@ -1493,7 +1499,7 @@ fun MainScreen(
 
                     val pageFilteredSongs = remember(visibleSongs, folder) {
                         when (folder) {
-                            "RESUME", "MIXES", "ALL", "ALBUMS", "FOLDERS" -> visibleSongs
+                            "RESUME", "MIXES", "STATS", "ALL", "ALBUMS", "FOLDERS" -> visibleSongs
                             "ARTISTS" -> visibleSongs
                             "ALBUM_ARTISTS" -> visibleSongs
                             "GENRES" -> visibleSongs
@@ -1509,7 +1515,7 @@ fun MainScreen(
 
                     val pageContextId = remember(folder) {
                         when (folder) {
-                            "RESUME", "MIXES", "ALL", "ALBUMS", "FOLDERS" -> -100L
+                            "RESUME", "MIXES", "STATS", "ALL", "ALBUMS", "FOLDERS" -> -100L
                             "FAVORITES" -> -200L
                             else -> folder.hashCode().toLong()
                         }
@@ -1518,6 +1524,7 @@ fun MainScreen(
                     val pageCurrentScreen = remember(folder, pageFilteredSongs.isEmpty()) {
                         when {
                             folder == "RESUME" -> "RESUME"
+                            folder == "STATS" -> "STATS"
                             folder == "MIXES" -> "MIXES"
                             folder == "ALBUMS" -> "ALBUM_GRID"
                             folder == "ARTISTS" -> "ARTIST_GRID"
@@ -1599,6 +1606,32 @@ fun MainScreen(
                                 onPlayToggle = {
                                     if (isPlaying) playbackManager.pause() else playbackManager.resume()
                                     onIsPlayingChange(!isPlaying)
+                                }
+                            )
+                        }
+                        "STATS" -> {
+                            StatsScreen(
+                                viewModel = musicViewModel,
+                                allSongs = pageFilteredSongs,
+                                bottomPadding = bottomPadding,
+                                hasBlurBackground = hasBlurBackgroundMini,
+                                onSongClick = { song, listContext, queueId, category ->
+                                    onCurrentSongChange(song)
+                                    playbackManager.play(song, listContext, queueId, category = category, shuffleMode = playbackManager.isShuffle)
+                                    onIsPlayingChange(true)
+                                },
+                                onAlbumClick = { album ->
+                                    selectedAlbum = album
+                                    isAlbumView = true
+                                },
+                                onAlbumArtistClick = { albumArtistName ->
+                                    openAlbumArtistByName(albumArtistName)
+                                },
+                                onPlaylistClick = { playlist ->
+                                    selectedPlaylist = playlist
+                                },
+                                onSeeAll = { section ->
+                                    statsSection = section
                                 }
                             )
                         }
@@ -2571,6 +2604,43 @@ fun MainScreen(
             }
         }
 
+        // Stats Detail Overlay
+        AnimatedVisibility(
+            visible = statsSection != null,
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it }),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            var lastStatsSection by remember { mutableStateOf(statsSection) }
+            if (statsSection != null) {
+                lastStatsSection = statsSection
+            }
+            lastStatsSection?.let { section ->
+                StatsDetailScreen(
+                    section = section,
+                    viewModel = musicViewModel,
+                    allSongs = visibleSongs,
+                    bottomPadding = bottomPadding,
+                    onBack = { statsSection = null },
+                    onSongClick = { song, listContext, queueId, category ->
+                        onCurrentSongChange(song)
+                        playbackManager.play(song, listContext, queueId, category = category, shuffleMode = playbackManager.isShuffle)
+                        onIsPlayingChange(true)
+                    },
+                    onAlbumClick = { album ->
+                        selectedAlbum = album
+                        isAlbumView = true
+                    },
+                    onAlbumArtistClick = { albumArtistName ->
+                        openAlbumArtistByName(albumArtistName)
+                    },
+                    onPlaylistClick = { playlist ->
+                        selectedPlaylist = playlist
+                    }
+                )
+            }
+        }
+
         // com.demonlab.lune.data.Playlist Detail Overlay
         AnimatedVisibility(
             visible = selectedPlaylist != null,
@@ -2667,6 +2737,12 @@ fun MainScreen(
                                 val albumKey = Album.keyFor(albumRender.artist, albumRender.name)
                                 visibleSongs.filter { Album.keyFor(it.displayAlbumArtist, it.album) == albumKey }
                             }
+                        }
+                        "STATS" -> {
+                            // The stats album carries the album artist, so identity
+                            // resolves like the grid rather than by track artist.
+                            val albumKey = Album.keyFor(albumRender.artist, albumRender.name)
+                            visibleSongs.filter { Album.keyFor(it.displayAlbumArtist, it.album) == albumKey }
                         }
                         else -> {
                             if (isAlbumView) {
@@ -2939,7 +3015,7 @@ fun MainScreen(
                                             when (currentActiveFolder) {
                                                 "ALL" -> activeCat == "ALL" && activeId == -100L
                                                 "FAVORITES" -> activeCat == "FAVORITES" && activeId == -200L
-                                                "RESUME", "MIXES", "ALBUMS", "ARTISTS", "GENRES", "FOLDERS", "PLAYLISTS" -> false
+                                                "RESUME", "STATS", "MIXES", "ALBUMS", "ARTISTS", "GENRES", "FOLDERS", "PLAYLISTS" -> false
                                                 else -> activeCat == currentActiveFolder && activeId == currentActiveFolder.hashCode().toLong()
                                             }
                                         }
@@ -3089,7 +3165,7 @@ fun MainScreen(
     }
 
     val shouldStopOnClose = settingsManager.stopOnTaskRemoved
-    BackHandler(enabled = !isPlayerExpanded && selectedAlbum == null && selectedPlaylist == null && selectedFolderItem == null && !showSearchScreen && shouldStopOnClose) {
+    BackHandler(enabled = !isPlayerExpanded && selectedAlbum == null && selectedPlaylist == null && selectedFolderItem == null && statsSection == null && !showSearchScreen && shouldStopOnClose) {
         val pm = PlaybackManager.getInstance(context)
         pm.pause()
         val intent = Intent(context, MusicService::class.java).apply {
@@ -3480,6 +3556,8 @@ fun UnifiedHeaderPill(
 ) {
     val context = LocalContext.current
     val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
+    // A light custom colour cannot carry white text; keep it as a tint instead.
+    val activePrimaryIsLight = activePrimary.luminance() > 0.5f
     val surfaceColor = MaterialTheme.colorScheme.surface
     val luma = surfaceColor.red * 0.299f + surfaceColor.green * 0.587f + surfaceColor.blue * 0.114f
     val isDark = if (hasBlurBackground) isDarkTheme else luma < 0.5f
@@ -3493,7 +3571,7 @@ fun UnifiedHeaderPill(
     }
 
     val selectedBg = if (useCustomControlsColor) {
-        activePrimary
+        if (activePrimaryIsLight) activePrimary.copy(alpha = 0.22f) else activePrimary
     } else if (hasBlurBackground) {
         if (isDark) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.35f)
     } else if (isDark) {
@@ -3502,14 +3580,12 @@ fun UnifiedHeaderPill(
         MaterialTheme.colorScheme.primary
     }
 
-    val onSelected = if (hasBlurBackground) {
-        Color.White
-    } else if (useCustomControlsColor) {
-        Color.White
-    } else if (isDark) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onPrimary
+    val onSelected = when {
+        useCustomControlsColor && activePrimaryIsLight -> activePrimary
+        useCustomControlsColor -> Color.White
+        hasBlurBackground -> Color.White
+        isDark -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onPrimary
     }
 
     val searchTextColor = if (hasBlurBackground) {

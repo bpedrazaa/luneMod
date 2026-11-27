@@ -20,4 +20,30 @@
     <string name="mod_scan_notification_done">Library ready</string>
     <string name="mod_scan_none">Nothing new to scan, the library is up to date</string>
     <string name="mod_folder_unmappable">That folder cannot be read. Pick a folder on the phone or the SD card.</string>
+    <string name="mod_tab_all_songs">All songs</string>
+    <string name="mod_tab_home">Home</string>
+    <string name="mod_tab_stats">Stats</string>
+    <string name="mod_stats_latest">Latest additions</string>
+    <string name="mod_stats_albums">Most played albums</string>
+    <string name="mod_stats_songs">Most played songs</string>
+    <string name="mod_stats_artists">Most played artists</string>
+    <string name="mod_stats_playlists">Most played playlists</string>
+    <string name="mod_stats_plays_total">Plays</string>
+    <string name="mod_stats_listening">Listening</string>
+    <string name="mod_stats_empty">No plays yet. The rankings fill as you listen.</string>
+    <plurals name="mod_stats_plays">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <plurals name="mod_stats_album_plays">
+        <item quantity="one">%1$d album play</item>
+        <item quantity="other">%1$d album plays</item>
+    </plurals>
+    <plurals name="mod_stats_song_count">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <string name="mod_stats_unknown_date">Unknown date</string>
+    <string name="mod_stats_see_all">See all</string>
+    <string name="mod_stats_back">Back</string>
 </resources>

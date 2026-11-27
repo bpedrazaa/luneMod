@@ -324,8 +324,8 @@ fun CustomizationScreen(
                             // Labels and icons come from SectionUi so this row
                             // cannot drift from the section menu.
                             val sectionKeys = listOf(
-                                "ALL", "FAVORITES", "PLAYLISTS", "ALBUMS",
-                                "ARTISTS", "ALBUM_ARTISTS", "GENRES", "FOLDERS"
+                                "ALBUMS", "ALBUM_ARTISTS", "ARTISTS", "GENRES",
+                                "PLAYLISTS", "ALL", "FAVORITES", "STATS"
                             )
 
                             sectionKeys.forEach { key ->
