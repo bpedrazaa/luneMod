@@ -209,6 +209,11 @@ class MusicProvider(private val context: Context) {
             projectionList.add(MediaStore.Audio.Media.SAMPLERATE)
             projectionList.add(MediaStore.Audio.Media.BITS_PER_SAMPLE)
         }
+        // The scanner reads the Vorbis comment album artist that the tag
+        // library cannot, so it is requested where the column exists.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            projectionList.add(MediaStore.MediaColumns.ALBUM_ARTIST)
+        }
         val projection = projectionList.toTypedArray()
 
         // Include songs flagged by MediaStore as IS_MUSIC, or any audio file that is not a system sound (ringtone/alarm/notification)
@@ -246,6 +251,9 @@ class MusicProvider(private val context: Context) {
             } else -1
             val bitDepthColumn = if (Build.VERSION.SDK_INT >= 36) {
                 cursor.getColumnIndex(MediaStore.Audio.Media.BITS_PER_SAMPLE)
+            } else -1
+            val albumArtistColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                cursor.getColumnIndex(MediaStore.MediaColumns.ALBUM_ARTIST)
             } else -1
 
             while (cursor.moveToNext()) {
@@ -342,6 +350,14 @@ class MusicProvider(private val context: Context) {
                     val cachedAlbumArtist = cached?.albumArtist
                     if (!cachedAlbumArtist.isNullOrBlank()) {
                         albumArtist = CharsetUtils.sanitizeText(cachedAlbumArtist)
+                    }
+                }
+                if (albumArtist.isBlank() && albumArtistColumn != -1) {
+                    val scannedAlbumArtist = cursor.getString(albumArtistColumn)
+                    if (!scannedAlbumArtist.isNullOrBlank() &&
+                        !scannedAlbumArtist.equals("<unknown>", ignoreCase = true)
+                    ) {
+                        albumArtist = CharsetUtils.sanitizeText(scannedAlbumArtist)
                     }
                 }
 
