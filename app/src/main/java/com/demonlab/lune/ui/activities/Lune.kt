@@ -2869,11 +2869,19 @@ fun MainScreen(
         val isMiniPlayerVisible = expansionProgress < 1f
         if (isMiniPlayerVisible) {
             val miniAlpha = (1f - (expansionProgress * 3.2f)).coerceIn(0f, 1f)
-            // A blue-grey strip: dark enough for the blurred page, cool enough
-            // to read as chrome against it.
+            // Dark keeps the chosen blue-grey; light follows the theme surface,
+            // where a fixed tint would clash with the light chrome.
             val stripIsDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            val stripColor = if (stripIsDark) Color(0xFF1B2A36) else Color(0xFFE4EBF1)
-            val stripEdgeColor = if (stripIsDark) Color(0xFF74A6C2) else Color(0xFF3F6B85)
+            val stripColor = if (stripIsDark) {
+                Color(0xFF1B2A36)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            }
+            val stripEdgeColor = if (stripIsDark) {
+                Color(0xFF74A6C2)
+            } else {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+            }
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
