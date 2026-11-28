@@ -212,16 +212,21 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         // away the current batch and re-read rows that are already stamped.
         if (enrichmentJob?.isActive == true) return
         enrichmentJob = viewModelScope.launch {
+            val unread = musicProvider.pendingToRead(pending)
+            // Every row answers its file, so there is no pass to show.
+            if (unread.isEmpty()) return@launch
             tagScanProcessed = 0
-            tagScanTotal = pending.size
+            tagScanTotal = unread.size
             scanNotificationShown = false
             val app = getApplication<Application>()
             try {
-                musicProvider.enrichTags(pending) { batch, attempted ->
+                var wrote = false
+                musicProvider.enrichTags(unread) { batch, attempted ->
                     applyTagBatch(batch)
                     tagScanProcessed = (tagScanProcessed + attempted).coerceAtMost(tagScanTotal)
                     // Only a pass that stored something earns a notification.
                     if (batch.isNotEmpty()) {
+                        wrote = true
                         scanNotificationShown = true
                         ScanNotifier.update(app, tagScanProcessed, tagScanTotal)
                     }
@@ -229,7 +234,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 // One more pass so tag-derived titles, artists and genres land too.
                 val sync = withContext(Dispatchers.IO) { musicProvider.syncLibrary(false) }
                 applySync(sync, syncOnly = true)
-                libraryReadyCount = allSongs.size
+                if (wrote) libraryReadyCount = allSongs.size
                 if (scanNotificationShown) {
                     ScanNotifier.finish(app, allSongs.size)
                     scanNotificationShown = false
