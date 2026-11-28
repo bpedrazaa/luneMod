@@ -501,8 +501,9 @@ class Lune : AppCompatActivity() {
                 // Home is the landing page; the browsing axes follow it.
                 val base = mutableListOf("RESUME", "ALBUMS", "ALBUM_ARTISTS", "ARTISTS", "GENRES", "PLAYLISTS", "ALL")
                 if (hasFavorites) base.add("FAVORITES")
-                if (showAiSection) base.add("MIXES")
                 base.add("STATS")
+                // Mixes stay last, after the lists the user actually browses.
+                if (showAiSection) base.add("MIXES")
                 if (isSectionCustomizationEnabled) {
                     base.removeAll(hiddenSectionTabs)
                     if ("RESUME" !in base && defaultSectionTab != "RESUME") base.add(0, "RESUME")
