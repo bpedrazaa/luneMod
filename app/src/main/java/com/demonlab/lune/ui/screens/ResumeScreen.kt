@@ -35,8 +35,6 @@ fun ResumeScreen(
     allPlaylists: List<Playlist>,
     bottomPadding: Dp,
     currentSong: Song?,
-    isPlaying: Boolean,
-    playbackProgress: () -> Float = { 0f },
     hasBlurBackground: Boolean = false,
     isDarkTheme: Boolean = false,
     useCustomControlsColor: Boolean = false,
@@ -46,8 +44,6 @@ fun ResumeScreen(
     onArtistClick: (String) -> Unit,
     onAlbumClick: (Album) -> Unit = {},
     onGenreClick: (String) -> Unit,
-    onExpandPlayer: () -> Unit,
-    onPlayToggle: () -> Unit,
 ) {
     val scrollState = rememberScrollState()
     val sUnknownArtist = stringResource(R.string.unknown_artist)
@@ -244,8 +240,6 @@ fun ResumeScreen(
             enter = fadeIn() + slideInVertically { it / 2 }
         ) {
             HeroSection(
-                currentSong = currentSong,
-                isPlaying = isPlaying,
                 topArtist = realTopArtistName,
                 topArtistSongs = topArtistSongs,
                 topSong = topSong,
@@ -255,12 +249,7 @@ fun ResumeScreen(
                 onArtistClick = onArtistClick,
                 onSongClick = { song -> onSongClick(song, allSongs, -100L, "ALL") },
                 hasBlurBackground = hasBlurBackground,
-                isDarkTheme = isDarkTheme,
-                useCustomControlsColor = useCustomControlsColor,
-                controlsColorPalette = controlsColorPalette,
-                playbackProgress = playbackProgress,
-                onContinueListening = onExpandPlayer,
-                onPlayToggle = onPlayToggle
+                isDarkTheme = isDarkTheme
             )
         }
 

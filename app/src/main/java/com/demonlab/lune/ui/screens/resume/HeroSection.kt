@@ -24,21 +24,15 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demonlab.lune.R
 import com.demonlab.lune.tools.Song
 import com.demonlab.lune.ui.components.SongCoverImage
-import com.demonlab.lune.ui.player.ScallopPlayPauseButtonWithProgress
-import com.demonlab.lune.ui.theme.getControlsPrimaryColor
-import com.demonlab.lune.ui.utils.bounceClick
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HeroSection(
-    currentSong: Song?,
-    isPlaying: Boolean,
     topArtist: String,
     topArtistSongs: List<Song> = emptyList(),
     topSong: Song? = null,
@@ -49,11 +43,6 @@ fun HeroSection(
     onSongClick: ((Song) -> Unit)? = null,
     hasBlurBackground: Boolean = false,
     isDarkTheme: Boolean = false,
-    useCustomControlsColor: Boolean = false,
-    controlsColorPalette: Int = 0,
-    playbackProgress: () -> Float = { 0f },
-    onContinueListening: () -> Unit,
-    onPlayToggle: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -132,20 +121,6 @@ fun HeroSection(
                     onSongClick = onSongClick
                 )
             }
-        }
-
-        if (currentSong != null) {
-            ContinueListeningCard(
-                song = currentSong,
-                isPlaying = isPlaying,
-                playbackProgress = playbackProgress,
-                hasBlurBackground = hasBlurBackground,
-                isDarkTheme = isDarkTheme,
-                useCustomControlsColor = useCustomControlsColor,
-                controlsColorPalette = controlsColorPalette,
-                onClick = onContinueListening,
-                onPlayToggle = onPlayToggle
-            )
         }
     }
 }
@@ -358,81 +333,6 @@ private fun TopStatsCardContent(
                     modifier = Modifier.basicMarquee()
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun ContinueListeningCard(
-    song: Song,
-    isPlaying: Boolean,
-    playbackProgress: () -> Float = { 0f },
-    hasBlurBackground: Boolean = false,
-    isDarkTheme: Boolean = false,
-    useCustomControlsColor: Boolean = false,
-    controlsColorPalette: Int = 0,
-    onClick: () -> Unit,
-    onPlayToggle: () -> Unit,
-) {
-    val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
-
-    val cardBg = if (hasBlurBackground) {
-        if (isDarkTheme) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.25f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-    }
-
-    val titleColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
-    val artistColor = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = cardBg,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .bounceClick()
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(12.dp)
-        ) {
-            SongCoverImage(
-                coverUrl = song.coverUrl ?: song.uri,
-                contentDescription = null,
-                modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(14.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = titleColor
-                )
-                Text(
-                    text = song.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = artistColor
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            ScallopPlayPauseButtonWithProgress(
-                isPlaying = isPlaying,
-                progress = playbackProgress(),
-                onClick = onPlayToggle,
-                hasBlurBackground = hasBlurBackground,
-                useCustomControlsColor = useCustomControlsColor,
-                activePrimary = activePrimary,
-                modifier = Modifier.size(48.dp)
-            )
         }
     }
 }

@@ -651,9 +651,9 @@ fun MainScreen(
     val context = LocalContext.current
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPadding = if (currentSong != null && !settingsManager.isMiniPlayerMinimized) {
-        bottomInset + 160.dp
+        bottomInset + 168.dp
     } else {
-        bottomInset + 86.dp
+        bottomInset + 94.dp
     }
     var miniCoverBounds by remember { mutableStateOf<Rect?>(null) }
     val playerExpansionFraction = remember { Animatable(if (isPlayerExpanded) 1f else 0f) }
@@ -1550,8 +1550,6 @@ fun MainScreen(
                                 allPlaylists = musicViewModel.playlists,
                                 bottomPadding = bottomPadding,
                                 currentSong = currentSong,
-                                isPlaying = isPlaying,
-                                playbackProgress = playbackProgress,
                                 hasBlurBackground = hasBlurBackgroundMini,
                                 isDarkTheme = isDarkThemeMini,
                                 useCustomControlsColor = useCustomControlsColor,
@@ -1602,11 +1600,6 @@ fun MainScreen(
                                     selectedAlbum = genreAlbum
                                     isAlbumView = false
                                     onSelectedFolderChange("GENRES")
-                                },
-                                onExpandPlayer = { onIsPlayerExpandedChange(true) },
-                                onPlayToggle = {
-                                    if (isPlaying) playbackManager.pause() else playbackManager.resume()
-                                    onIsPlayingChange(!isPlaying)
                                 }
                             )
                         }
@@ -2876,6 +2869,11 @@ fun MainScreen(
         val isMiniPlayerVisible = expansionProgress < 1f
         if (isMiniPlayerVisible) {
             val miniAlpha = (1f - (expansionProgress * 3.2f)).coerceIn(0f, 1f)
+            // A blue-grey strip: dark enough for the blurred page, cool enough
+            // to read as chrome against it.
+            val stripIsDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val stripColor = if (stripIsDark) Color(0xFF1B2A36) else Color(0xFFE4EBF1)
+            val stripEdgeColor = if (stripIsDark) Color(0xFF74A6C2) else Color(0xFF3F6B85)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -2884,6 +2882,18 @@ fun MainScreen(
                         alpha = miniAlpha
                     }
             ) {
+            // One opaque strip behind the player and the bar, so the page
+            // content stops at a visible line instead of showing through.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(stripColor)
+            )
+            HorizontalDivider(
+                modifier = Modifier.align(Alignment.TopCenter),
+                thickness = 1.dp,
+                color = stripEdgeColor
+            )
             AnimatedContent(
                 targetState = currentSong != null,
                 transitionSpec = {
@@ -2915,7 +2925,8 @@ fun MainScreen(
                     }
                 },
                 modifier = Modifier
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
                 label = "bottomContainerTransition"
             ) { hasSong ->
                 if (hasSong && currentSong != null) {
