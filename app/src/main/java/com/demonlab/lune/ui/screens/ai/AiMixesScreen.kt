@@ -1,8 +1,6 @@
 package com.demonlab.lune.ui.screens.ai
 
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -20,14 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -51,86 +43,9 @@ import com.demonlab.lune.ui.viewmodels.MusicViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.sin
 
-/**
- * Material 3 Expressive Asymmetric Card Shapes
- */
-val M3ExpressiveBannerShape = RoundedCornerShape(topStart = 32.dp, topEnd = 16.dp, bottomEnd = 32.dp, bottomStart = 16.dp)
-val M3ExpressiveCollageShape1 = RoundedCornerShape(topStart = 24.dp, topEnd = 8.dp, bottomEnd = 24.dp, bottomStart = 8.dp)
-val M3ExpressiveCollageShape2 = RoundedCornerShape(topStart = 12.dp, topEnd = 28.dp, bottomEnd = 12.dp, bottomStart = 28.dp)
-val M3ExpressiveTileShape = RoundedCornerShape(22.dp)
-
-/**
- * Material 3 Expressive Wavy Progress Indicator
- */
-@Composable
-fun M3WavyProgressIndicator(
-    progress: Float,
-    modifier: Modifier = Modifier,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-    waveColor: Color = MaterialTheme.colorScheme.primary,
-    strokeWidth: Dp = 5.dp,
-    amplitude: Float = 6f,
-    wavelength: Float = 36f
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "m3_wave_progress")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "phase"
-    )
-
-    Canvas(modifier = modifier.height(18.dp)) {
-        val width = size.width
-        val height = size.height
-        val midY = height / 2f
-        val strokePx = strokeWidth.toPx()
-        val activeWidth = (width * progress.coerceIn(0f, 1f))
-
-        // Inactive background track (straight line)
-        drawLine(
-            color = trackColor,
-            start = Offset(0f, midY),
-            end = Offset(width, midY),
-            strokeWidth = strokePx * 0.8f,
-            cap = StrokeCap.Round
-        )
-
-        // Active Wavy progress line
-        if (activeWidth > 2f) {
-            val wavePath = Path()
-            wavePath.moveTo(0f, midY)
-
-            var x = 0f
-            val step = 3f
-            while (x <= activeWidth) {
-                val waveRatio = (x / activeWidth).coerceIn(0f, 1f)
-                val currentAmp = amplitude * waveRatio // Smooth ramp up at the start
-                val y = midY + (sin((x / wavelength) * (2 * Math.PI).toFloat() + phase) * currentAmp)
-                wavePath.lineTo(x, y)
-                x += step
-            }
-
-            drawPath(
-                path = wavePath,
-                color = waveColor,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-            )
-
-            // Leading Indicator Dot
-            drawCircle(
-                color = waveColor,
-                radius = strokePx * 1.2f,
-                center = Offset(activeWidth, midY)
-            )
-        }
-    }
-}
+private val AiBannerShape = RoundedCornerShape(24.dp)
+private val AiCollageTileShape = RoundedCornerShape(16.dp)
 
 @Composable
 fun AiMixesScreen(
@@ -160,9 +75,9 @@ fun AiMixesScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // 1. Material 3 Expressive Collage Header Banner
+        // 1. Collage header banner
         item {
-            AiExpressiveCollageBanner(
+            AiCollageBanner(
                 allSongs = allSongs,
                 hasBlur = hasBlurBackground,
                 isDark = isDarkTheme,
@@ -282,10 +197,10 @@ fun AiMixesScreen(
 }
 
 /**
- * Material 3 Expressive Collage Header with Wavy Progress Indicator
+ * Header with the cover collage and the learned-songs progress bar.
  */
 @Composable
-private fun AiExpressiveCollageBanner(
+private fun AiCollageBanner(
     allSongs: List<Song>,
     hasBlur: Boolean,
     isDark: Boolean,
@@ -301,10 +216,10 @@ private fun AiExpressiveCollageBanner(
             .padding(horizontal = 16.dp)
             .shadow(
                 elevation = if (hasBlur) 0.dp else 4.dp,
-                shape = M3ExpressiveBannerShape,
+                shape = AiBannerShape,
                 spotColor = Color(0xFF6366F1).copy(alpha = 0.20f)
             ),
-        shape = M3ExpressiveBannerShape,
+        shape = AiBannerShape,
         color = if (hasBlur) {
             Color.White.copy(alpha = 0.12f)
         } else if (isDark) {
@@ -323,13 +238,13 @@ private fun AiExpressiveCollageBanner(
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {
-            // Top Row: Expressive Badge + Status + Dynamic Collage
+            // Top row: badge, status and cover collage
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left: Title and M3 Expressive Pill Badge
+                // Left: title and badge
                 Column(modifier = Modifier.weight(1f)) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -372,71 +287,69 @@ private fun AiExpressiveCollageBanner(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Right: Material 3 Expressive Covers Collage
+                // Right: cover collage
                 Box(
                     modifier = Modifier
                         .size(width = 110.dp, height = 75.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Tile 3 (Background right, angled)
+                    // Tile 3 (background right)
                     if (topSongs.size >= 3) {
                         Surface(
-                            shape = M3ExpressiveCollageShape1,
+                            shape = AiCollageTileShape,
                             border = BorderStroke(1.5.dp, if (hasBlur) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.surface),
                             modifier = Modifier
                                 .size(50.dp)
                                 .offset(x = 28.dp, y = (-4).dp)
-                                .rotate(10f)
-                                .shadow(4.dp, M3ExpressiveCollageShape1)
+                                .shadow(4.dp, AiCollageTileShape)
                         ) {
                             SongCoverImage(
                                 coverUrl = topSongs[2].coverUrl ?: topSongs[2].uri,
                                 contentDescription = null,
                                 modifier = Modifier.fillMaxSize(),
-                                shape = M3ExpressiveCollageShape1
+                                shape = AiCollageTileShape
                             )
                         }
                     }
 
-                    // Tile 2 (Background left, angled)
+                    // Tile 2 (background left)
                     if (topSongs.size >= 2) {
                         Surface(
-                            shape = M3ExpressiveCollageShape2,
+                            shape = AiCollageTileShape,
                             border = BorderStroke(1.5.dp, if (hasBlur) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.surface),
                             modifier = Modifier
                                 .size(54.dp)
                                 .offset(x = (-24).dp, y = 4.dp)
-                                .rotate(-8f)
-                                .shadow(4.dp, M3ExpressiveCollageShape2)
+                                .shadow(4.dp, AiCollageTileShape)
                         ) {
                             SongCoverImage(
                                 coverUrl = topSongs[1].coverUrl ?: topSongs[1].uri,
                                 contentDescription = null,
                                 modifier = Modifier.fillMaxSize(),
-                                shape = M3ExpressiveCollageShape2
+                                shape = AiCollageTileShape
                             )
                         }
                     }
 
-                    // Tile 1 (Front center, main expressive squircle)
+                    // Tile 1 (front center)
                     if (topSongs.isNotEmpty()) {
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = AiCollageTileShape,
                             border = BorderStroke(2.dp, if (hasBlur) Color.White else MaterialTheme.colorScheme.surface),
                             modifier = Modifier
                                 .size(58.dp)
-                                .shadow(8.dp, RoundedCornerShape(18.dp))
+                                .shadow(8.dp, AiCollageTileShape)
                         ) {
                             SongCoverImage(
                                 coverUrl = topSongs[0].coverUrl ?: topSongs[0].uri,
                                 contentDescription = null,
                                 modifier = Modifier.fillMaxSize(),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = AiCollageTileShape
                             )
                         }
                     } else {
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = AiCollageTileShape,
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
                             modifier = Modifier.size(54.dp)
                         ) {
@@ -455,7 +368,7 @@ private fun AiExpressiveCollageBanner(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Material 3 Wavy Progress Bar
+            // Library progress bar
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -478,17 +391,28 @@ private fun AiExpressiveCollageBanner(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                M3WavyProgressIndicator(
-                    progress = analyzedPercent,
-                    modifier = Modifier.fillMaxWidth(),
-                    trackColor = if (hasBlur) Color.White.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceVariant,
-                    waveColor = if (hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.primary
-                )
+                val progressTrack = if (hasBlur) Color.White.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceVariant
+                val progressColor = if (hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(progressTrack)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(analyzedPercent.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(progressColor)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // CTA Button with Material 3 Expressive Styling
+            // CTA button
             Button(
                 onClick = onSmartShuffleClick,
                 shape = RoundedCornerShape(18.dp),

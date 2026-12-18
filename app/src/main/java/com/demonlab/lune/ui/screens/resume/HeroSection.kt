@@ -11,9 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +27,6 @@ import com.demonlab.lune.R
 import com.demonlab.lune.tools.Song
 import com.demonlab.lune.ui.components.SongCoverImage
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HeroSection(
     topArtist: String,
@@ -125,7 +121,6 @@ fun HeroSection(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TopStatsCardContent(
     topArtist: String,
@@ -148,17 +143,17 @@ private fun TopStatsCardContent(
         }
     }
 
-    val expressiveShape = MaterialShapes.Flower.toShape()
+    val artistCoverShape = RoundedCornerShape(24.dp)
 
     Row(
         modifier = Modifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left side: Large artist cover in M3 Expressive shape
+        // Large artist cover.
         Box(
             modifier = Modifier
                 .size(140.dp)
-                .clip(expressiveShape)
+                .clip(artistCoverShape)
                 .background(chipBgColor)
                 .clickable(enabled = onArtistClick != null) {
                     onArtistClick?.invoke(topArtist)
@@ -169,7 +164,7 @@ private fun TopStatsCardContent(
             if (coverObj != null) {
                 SongCoverImage(
                     coverUrl = coverObj,
-                    shape = expressiveShape,
+                    shape = artistCoverShape,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )

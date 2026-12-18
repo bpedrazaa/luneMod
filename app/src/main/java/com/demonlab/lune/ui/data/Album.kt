@@ -217,7 +217,7 @@ fun AlbumCard(
 
     val currentCover = activeCovers.getOrNull(currentCoverIndex)
 
-    val cardShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+    val cardShape = RoundedCornerShape(24.dp)
     val coverShape = RoundedCornerShape(24.dp)
     Column(
         modifier = Modifier
