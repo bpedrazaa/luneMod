@@ -1076,7 +1076,11 @@ fun MainScreen(
         if (selectedFolder !in folders && selectedFolder.isNotEmpty()) {
             onSelectedFolderChange("RESUME")
         }
-        if (isSectionCustomizationEnabled && playbackManager.activeCategory != null && playbackManager.activeCategory !in folders) {
+        if (isSectionCustomizationEnabled &&
+            playbackManager.activeCategory != null &&
+            playbackManager.activeCategory !in folders &&
+            playbackManager.activeCategory != PlaybackManager.CATEGORY_RADIO
+        ) {
             playbackManager.stopAndClearQueue()
         }
     }
@@ -3279,7 +3283,8 @@ fun MainScreen(
             onDeleteClick = {
                 songToDelete = optionsSong
                 showDeleteDialog = true
-            }
+            },
+            allSongs = visibleSongs
         )
     }
 

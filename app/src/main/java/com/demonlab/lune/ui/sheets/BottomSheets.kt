@@ -87,13 +87,15 @@ fun SongOptionsBottomSheet(
     onDeleteClick: () -> Unit,
     onInfoClick: () -> Unit = {},
     onGoToAlbum: (() -> Unit)? = null,
-    onGoToAlbumArtist: (() -> Unit)? = null
+    onGoToAlbumArtist: (() -> Unit)? = null,
+    allSongs: List<Song> = emptyList()
 ) {
     val context = LocalContext.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val isPlayingOrLoaded = playbackManager.currentSong != null
     val targetSong = playbackManager.currentSong ?: song
     val blurColors = rememberBlurSheetColors(targetSong)
+    val hasRadioAction = allSongs.isNotEmpty()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -156,13 +158,51 @@ fun SongOptionsBottomSheet(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 
-                if (isPlayingOrLoaded) {
+                if (hasRadioAction) {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 1.dp)
                             .bounceClick(),
                         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+                        color = blurColors.itemContainerColor,
+                        border = blurColors.itemBorderColor?.let { BorderStroke(1.dp, it) }
+                    ) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            leadingContent = {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (blurColors.hasBlur) blurColors.primaryTint.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Default.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier.clickable {
+                                onDismiss()
+                                playbackManager.startRadio(song, allSongs)
+                            }
+                        ) {
+                            Text(stringResource(R.string.mod_radio_from_song), color = blurColors.textColor)
+                        }
+                    }
+                }
+
+                if (isPlayingOrLoaded) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 1.dp)
+                            .bounceClick(),
+                        shape = if (hasRadioAction) RoundedCornerShape(4.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                         color = blurColors.itemContainerColor,
                         border = blurColors.itemBorderColor?.let { BorderStroke(1.dp, it) }
                     ) {
@@ -240,7 +280,7 @@ fun SongOptionsBottomSheet(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 1.dp)
                         .bounceClick(),
-                    shape = if (isPlayingOrLoaded) RoundedCornerShape(4.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+                    shape = if (isPlayingOrLoaded || hasRadioAction) RoundedCornerShape(4.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                     color = blurColors.itemContainerColor,
                     border = blurColors.itemBorderColor?.let { BorderStroke(1.dp, it) }
                 ) {
@@ -1003,6 +1043,10 @@ fun QueueBottomSheet(
 ) {
     val context = LocalContext.current
     val musicViewModel: MusicViewModel = viewModel()
+    val radioSongs = remember(musicViewModel.filteredSongs) {
+        val hidden = SettingsManager.getInstance(context).hiddenFolders
+        musicViewModel.filteredSongs.filter { !hidden.contains(it.folderName) }
+    }
     val currentSong = playbackManager.currentSong
     val blurColors = rememberBlurSheetColors(currentSong)
     var optionsSong by remember { mutableStateOf<Song?>(null) }
@@ -1058,6 +1102,7 @@ fun QueueBottomSheet(
                 showOptionsSheet = false
                 Toast.makeText(context, "Funcionalidad de borrado disponible en la lista principal", Toast.LENGTH_SHORT).show()
             },
+            allSongs = radioSongs
         )
     }
 

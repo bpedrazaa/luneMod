@@ -7,6 +7,8 @@ import android.util.Log
 import android.os.IBinder
 import androidx.annotation.OptIn
 import com.demonlab.lune.R
+import com.demonlab.lune.ai.LuneAiEngine
+import com.demonlab.lune.ai.buildRadioExtension
 import com.demonlab.lune.data.PlaybackStatsKeys
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +58,9 @@ class PlaybackManager private constructor(private val context: Context) {
         internal set
     private var shuffledIndices: List<Int> = emptyList()
     private var currentShufflePosition: Int = -1
+    private var radioPool: List<Song> = emptyList()
+    private var radioExtensionJob: Job? = null
+    private var radioGeneration: Long = 0L
     
     var sortOption by mutableStateOf(settings.sortOption)
         private set
@@ -178,6 +183,11 @@ class PlaybackManager private constructor(private val context: Context) {
         if (saved.playlistCategory != null) {
             activeCategory = saved.playlistCategory
             settings.activeCategory = saved.playlistCategory
+        }
+        if (saved.playlistCategory == CATEGORY_RADIO) {
+            radioExtensionJob?.cancel()
+            radioPool = songPool
+            radioGeneration++
         }
 
         isShuffle = shuffle
@@ -332,6 +342,11 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     companion object {
+        const val CATEGORY_RADIO = "RADIO"
+        private const val RADIO_EXTEND_THRESHOLD = 20
+        private const val RADIO_EXTEND_COUNT = 20
+        private const val RADIO_CONTEXT_SIZE = 10
+
         @Volatile
         private var INSTANCE: PlaybackManager? = null
 
@@ -405,6 +420,34 @@ class PlaybackManager private constructor(private val context: Context) {
         }
     }
 
+    fun startRadio(seed: Song, allSongs: List<Song>) {
+        if (allSongs.isEmpty()) return
+        val pool = allSongs.distinctBy { it.id }
+        val generation = ++radioGeneration
+        radioExtensionJob?.cancel()
+        radioPool = pool
+        managerScope.launch {
+            val queue = try {
+                withContext(Dispatchers.Default) {
+                    LuneAiEngine.getInstance(context).generateSmartShuffle(pool, seed)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("PlaybackManager", "Error building radio: ${e.message}", e)
+                emptyList()
+            }
+            if (generation != radioGeneration) return@launch
+            val finalQueue = if (queue.any { it.id == seed.id }) queue else listOf(seed) + queue
+            play(
+                song = seed,
+                playlist = finalQueue,
+                playlistName = context.getString(R.string.mod_radio_name, seed.title),
+                category = CATEGORY_RADIO
+            )
+        }
+    }
+
     fun play(song: Song, playlist: List<Song> = emptyList(), playlistId: Long? = null, playlistName: String? = null, category: String? = null, fromQueue: Boolean = false, shuffleMode: Boolean? = null, sections: List<QueuedSection> = emptyList()) {
         flushPendingStats()
         val previousAlbumKey = currentSong?.let { albumSessionKey(it) }
@@ -434,6 +477,14 @@ class PlaybackManager private constructor(private val context: Context) {
             if (category != null) {
                 activeCategory = category
                 settings.activeCategory = category
+            } else if (activeCategory == CATEGORY_RADIO) {
+                activeCategory = null
+                settings.activeCategory = ""
+            }
+            if (category != CATEGORY_RADIO) {
+                radioGeneration++
+                radioExtensionJob?.cancel()
+                radioPool = emptyList()
             }
 
             // Sync shuffle state for this playlist/context
@@ -522,6 +573,74 @@ class PlaybackManager private constructor(private val context: Context) {
 
         savePlaybackState(wasPlaying = true)
         preloadSurroundingArtwork()
+        maybeExtendRadio()
+    }
+
+    private fun maybeExtendRadio() {
+        if (activeCategory != CATEGORY_RADIO) return
+        if (radioPool.isEmpty() || activePlaylist.isEmpty()) return
+        if (radioExtensionJob?.isActive == true) return
+
+        val remaining = if (isShuffle) {
+            if (shuffledIndices.size != activePlaylist.size) return
+            (shuffledIndices.size - 1 - currentShufflePosition).coerceAtLeast(0)
+        } else {
+            val currentIndex = activePlaylist.indexOfFirst { it.id == currentSong?.id }
+            if (currentIndex == -1) return
+            (activePlaylist.size - 1 - currentIndex).coerceAtLeast(0)
+        }
+        if (remaining > RADIO_EXTEND_THRESHOLD) return
+
+        val tail = if (isShuffle) {
+            shuffledIndices.takeLast(RADIO_CONTEXT_SIZE).mapNotNull { activePlaylist.getOrNull(it) }
+        } else {
+            activePlaylist.takeLast(RADIO_CONTEXT_SIZE)
+        }
+        val lastQueued = tail.lastOrNull() ?: return
+        val history = tail.dropLast(1)
+        val generation = radioGeneration
+        val queueIds = activePlaylist.mapTo(HashSet()) { it.id }
+        val pool = radioPool
+        radioExtensionJob = managerScope.launch {
+            val additions = try {
+                withContext(Dispatchers.Default) {
+                    val candidates = pool.filterNot { it.id in queueIds }
+                    buildRadioExtension(
+                        lastQueued = lastQueued,
+                        history = history,
+                        candidates = candidates,
+                        count = RADIO_EXTEND_COUNT,
+                    ) { current, recent, pickPool ->
+                        LuneAiEngine.getInstance(context).predictNextSong(current, recent, pickPool)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("PlaybackManager", "Error extending radio: ${e.message}", e)
+                emptyList()
+            }
+            if (generation != radioGeneration || activeCategory != CATEGORY_RADIO) return@launch
+            if (isShuffle && shuffledIndices.size != activePlaylist.size) return@launch
+            val currentLast = if (isShuffle) {
+                shuffledIndices.lastOrNull()?.let { activePlaylist.getOrNull(it) }
+            } else {
+                activePlaylist.lastOrNull()
+            }
+            if (currentLast?.id != lastQueued.id) return@launch
+            val currentIds = activePlaylist.mapTo(HashSet()) { it.id }
+            val fresh = additions.filterNot { it.id in currentIds }
+            if (fresh.isEmpty()) return@launch
+            val startIndex = activePlaylist.size
+            activePlaylist = activePlaylist + fresh
+            if (isShuffle) {
+                if (shuffledIndices.size == startIndex) {
+                    shuffledIndices = shuffledIndices + (startIndex until activePlaylist.size).toList()
+                } else {
+                    updateShuffledQueue(keepCurrentFirst = true)
+                }
+            }
+        }
     }
 
     fun startVisualizer() {
@@ -673,7 +792,7 @@ class PlaybackManager private constructor(private val context: Context) {
             }
             val nextPos = (currentShufflePosition + advance)
             if (nextPos >= shuffledIndices.size) {
-                if (repeatMode == 2 || activeCategory == "MIXES") { // Repeat All or AI Mix continuous session
+                if (repeatMode == 2 || isContinuousQueue()) { // Repeat All or AI Mix continuous session
                     currentShufflePosition = 0
                     activePlaylist[shuffledIndices[0]]
                 } else if (!isNaturalEnd) {
@@ -697,7 +816,7 @@ class PlaybackManager private constructor(private val context: Context) {
             val targetIndex = if (currentIndex != -1) currentIndex + advance else -1
             if (targetIndex != -1 && targetIndex < activePlaylist.size) {
                 activePlaylist[targetIndex]
-            } else if (repeatMode == 2 || activeCategory == "MIXES") { // Repeat All or AI Mix continuous session
+            } else if (repeatMode == 2 || isContinuousQueue()) { // Repeat All or AI Mix continuous session
                 activePlaylist[0]
             } else if (!isNaturalEnd) {
                 // User explicitly pressed Next at end of queue: wrap around to start
@@ -749,7 +868,7 @@ class PlaybackManager private constructor(private val context: Context) {
             val currentIndex = activePlaylist.indexOfFirst { it.id == currentSong?.id }
             if (currentIndex > 0) {
                 activePlaylist[currentIndex - 1]
-            } else if (repeatMode == 2 || activeCategory == "MIXES") {
+            } else if (repeatMode == 2 || isContinuousQueue()) {
                 activePlaylist.last()
             } else {
                 musicService?.seekTo(0)
@@ -758,6 +877,9 @@ class PlaybackManager private constructor(private val context: Context) {
         }
         play(prevSong)
     }
+
+    private fun isContinuousQueue(): Boolean =
+        activeCategory == CATEGORY_RADIO || activeCategory == "MIXES"
 
     fun getNextSong(): Song? {
         if (activePlaylist.isEmpty() || currentSong == null) return null
@@ -769,7 +891,7 @@ class PlaybackManager private constructor(private val context: Context) {
             }
             val nextPos = (currentShufflePosition + 1)
             if (nextPos >= shuffledIndices.size) {
-                if (repeatMode == 2 || activeCategory == "MIXES") activePlaylist[shuffledIndices[0]] else null
+                if (repeatMode == 2 || isContinuousQueue()) activePlaylist[shuffledIndices[0]] else null
             } else {
                 activePlaylist[shuffledIndices[nextPos]]
             }
@@ -777,7 +899,7 @@ class PlaybackManager private constructor(private val context: Context) {
             val currentIndex = activePlaylist.indexOfFirst { it.id == currentSong?.id }
             if (currentIndex != -1 && currentIndex < activePlaylist.size - 1) {
                 activePlaylist[currentIndex + 1]
-            } else if (repeatMode == 2 || activeCategory == "MIXES") {
+            } else if (repeatMode == 2 || isContinuousQueue()) {
                 activePlaylist[0]
             } else {
                 null
@@ -799,7 +921,7 @@ class PlaybackManager private constructor(private val context: Context) {
             val currentIndex = activePlaylist.indexOfFirst { it.id == currentSong?.id }
             if (currentIndex > 0) {
                 activePlaylist[currentIndex - 1]
-            } else if (repeatMode == 2 || activeCategory == "MIXES") {
+            } else if (repeatMode == 2 || isContinuousQueue()) {
                 activePlaylist.lastOrNull()
             } else {
                 null
@@ -891,6 +1013,7 @@ class PlaybackManager private constructor(private val context: Context) {
         settings.lastPlayedSongId = song.id
         savePlaybackState(wasPlaying = true)
         preloadSurroundingArtwork()
+        maybeExtendRadio()
     }
 
     fun pause() {
@@ -929,6 +1052,9 @@ class PlaybackManager private constructor(private val context: Context) {
 
     fun stopAndClearQueue() {
         stop()
+        radioGeneration++
+        radioExtensionJob?.cancel()
+        radioPool = emptyList()
         activePlaylist = emptyList()
         activePlaylistId = null
         activePlaylistName = null
