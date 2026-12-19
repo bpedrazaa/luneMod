@@ -6,7 +6,9 @@ import android.content.*
 import android.media.MediaPlayer
 import android.os.Binder
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.net.Uri
 import android.content.ContentUris
 import android.os.Bundle
@@ -42,6 +44,7 @@ import android.widget.RemoteViews
 import android.media.AudioDeviceInfo
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.MediaItem
@@ -72,6 +75,9 @@ class MusicService : MediaLibraryService() {
     @Volatile private var isSecondaryPrepared = false
     private var mediaSession: MediaLibrarySession? = null
     private var notificationControllerFuture: ListenableFuture<MediaController>? = null
+    private val headsethookTapHandler = Handler(Looper.getMainLooper())
+    private val headsethookTapCounter = HeadsethookTapCounter()
+    private var headsethookTapTimeout: Runnable? = null
     private val binder = MusicBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
 
@@ -810,6 +816,9 @@ class MusicService : MediaLibraryService() {
         val keyCode = keyEvent.keyCode
         val action = keyEvent.action
         val isDown = action == KeyEvent.ACTION_DOWN
+        if (isDown && keyEvent.repeatCount == 0 && keyCode != KeyEvent.KEYCODE_HEADSETHOOK) {
+            flushHeadsethookTap()
+        }
 
         return when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY -> {
@@ -820,10 +829,21 @@ class MusicService : MediaLibraryService() {
                 if (isDown && keyEvent.repeatCount == 0) pause()
                 true
             }
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            KeyEvent.KEYCODE_HEADSETHOOK -> {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
                 if (isDown && keyEvent.repeatCount == 0) {
                     if (isPlaying()) pause() else resume()
+                }
+                true
+            }
+            KeyEvent.KEYCODE_HEADSETHOOK -> {
+                if (isDown && keyEvent.repeatCount == 0) {
+                    val action = headsethookTapCounter.tap()
+                    if (action != null) {
+                        cancelHeadsethookTimeout()
+                        runHeadsethookAction(action)
+                    } else {
+                        scheduleHeadsethookTimeout()
+                    }
                 }
                 true
             }
@@ -852,6 +872,34 @@ class MusicService : MediaLibraryService() {
                 true
             }
             else -> false
+        }
+    }
+
+    private fun scheduleHeadsethookTimeout() {
+        headsethookTapTimeout?.let { headsethookTapHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            headsethookTapTimeout = null
+            headsethookTapCounter.timeout()?.let { runHeadsethookAction(it) }
+        }
+        headsethookTapTimeout = runnable
+        headsethookTapHandler.postDelayed(runnable, ViewConfiguration.getDoubleTapTimeout().toLong())
+    }
+
+    private fun cancelHeadsethookTimeout() {
+        headsethookTapTimeout?.let { headsethookTapHandler.removeCallbacks(it) }
+        headsethookTapTimeout = null
+    }
+
+    private fun flushHeadsethookTap() {
+        cancelHeadsethookTimeout()
+        headsethookTapCounter.timeout()?.let { runHeadsethookAction(it) }
+    }
+
+    private fun runHeadsethookAction(action: HeadsethookTapAction) {
+        when (action) {
+            HeadsethookTapAction.PLAY_PAUSE -> if (isPlaying()) pause() else resume()
+            HeadsethookTapAction.NEXT -> PlaybackManager.getInstance(applicationContext).playNextFromService()
+            HeadsethookTapAction.PREVIOUS -> PlaybackManager.getInstance(applicationContext).playPreviousFromService()
         }
     }
 
@@ -2180,6 +2228,8 @@ class MusicService : MediaLibraryService() {
         effectTransitionJob?.cancel()
         spatialRampJob?.cancel()
         pauseTimeoutJob?.cancel()
+        cancelHeadsethookTimeout()
+        headsethookTapCounter.reset()
         try {
             PlaybackManager.getInstance(applicationContext).savePlaybackState(wasPlaying = false)
             mediaPlayer?.setVolume(0f, 0f)
